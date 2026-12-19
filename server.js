@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as data from "./lib/providers.js";
 import * as feeds from "./lib/feeds.js";
@@ -160,9 +161,10 @@ function listCustom() {
 async function loadCustom(file) {
   try {
     const full = path.join(CUSTOM, file);
-    const mod = await import(
-      `${pathToFileURL(full).href}?v=${fs.statSync(full).mtimeMs}`
-    );
+    // The version in the URL comes from the content, not the mtime: two quick saves can share an
+    // mtime, and then import() would hand back the cached previous module instead of the new code.
+    const version = createHash("sha256").update(fs.readFileSync(full)).digest("hex").slice(0, 16);
+    const mod = await import(`${pathToFileURL(full).href}?v=${version}`);
     registerIndicator({
       ...mod.default,
       id: `custom:${file.replace(/\.js$/, "")}`,
